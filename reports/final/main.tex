@@ -6,6 +6,7 @@
 \usepackage{booktabs,tabularx,array}
 \usepackage{enumitem}
 \usepackage{xcolor,hyperref}
+\usepackage{graphicx}
 \usepackage{tikz}
 \usetikzlibrary{positioning,arrows.meta}
 \usepackage{balance}
@@ -235,8 +236,8 @@ Of the 800 generated problems, 30 (3.75\%) were Z3-unknown. Another 45 were \emp
 4 & cubes, $k$=369 (disg.) & \yes{} & \no & \no & \yes{} 11 & \yes{} 10\\
 5 & verification, divbin2 & -- & \no & \no & proof 17 & proof 5\\
 6 & verification, ps5 & -- & \no & \no & proof 55 & proof 5\\
-7 & termination, 78 vars & -- & 1/32 & 4/32 & \no$^a$ & \yes{} 275\\
-8 & termination, 72 vars & -- & \no & \no & \no$^a$ & \yes{} 400\\
+7 & termination, Hanoi (78 vars) & -- & 1/32 & 4/32 & \no$^a$ & \yes{} 275\\
+8 & termination, SAS2012 (72 vars) & -- & \no & \no & \no$^a$ & \yes{} 400\\
 9 & cubes, $k$=39 (disg.)$^b$ & \no & \no & \no & recall 44 & recall 22\\
 10 & cubes, $k$=786 (disg.)$^b$ & \no & \no & \no & \no$^a$ & \no$^c$\\
 \bottomrule
@@ -292,7 +293,14 @@ Problem 9 is a disguised version of $x^3+y^3+z^3=39$, which no competition solve
 Problems 5 and 6 come from program verification. The library lists their status as \unknown{}, and no competition solver decided them. Both LLMs argued that they have \emph{no} solution, so their answers fail our checker, as they predicted. We verified both arguments ourselves. In problem 5, working modulo $2^{32}$ shows that two of the constraints contradict each other. In problem 6, $6n^5+15n^4+10n^3+29n$ is always divisible by 30, which a constraint forbids. We checked this for all 30 remainders of $n$ modulo 30. Neither Z3 nor cvc5 proved this in 32 runs. This is outside RQ1, but it shows that the LLMs' analysis is useful even when no model exists.
 
 \paragraph{Large termination problems.}
-Problems 7 and 8 have 78 and 72 variables. DeepSeek reached its token limit on both. Claude solved both. It recognized each problem as a proof about a loop and built the proof by hand: a ranking function or an invariant (a property that holds before and after every iteration), plus Farkas multipliers. It then read off all variable values. On problem 7, Z3 also succeeded (in a 218-second run and in 3 restarts). Problem 8 is the strongest single result in this project: Claude solved it, and Z3 and cvc5 failed in all 64 runs.
+Problems 7 and 8 have 78 and 72 variables. DeepSeek reached its token limit on both. Claude solved both. It recognized each problem as a proof about a loop and built the proof by hand: a ranking function or an invariant (a property that holds before and after every iteration), plus Farkas multipliers. It then read off all variable values. On problem 7, Z3 also succeeded (in a 218-second run and in 3 restarts). Problem 8 is the strongest single result in this project: Claude solved it, and Z3 and cvc5 failed in all 64 runs. Figure~\ref{fig:venn} summarizes which method solved which problem.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/venn_smtcomp.pdf}
+\caption{Venn diagram of which of the 10 SMT-LIB problems (Table~\ref{tab:smtcomp}) each method solved. Sets are labelled by logo: Claude (outer), DeepSeek (left), Z3 (right) and cvc5 (inside Z3). Claude's set contains every other method's. Not shown: \#5 and \#6, which both LLMs proved have no solution; \#9 ($k$=39), which both LLMs answered by recall; and \#10 ($k$=786), which no method solved.}
+\label{fig:venn}
+\end{figure}
 
 \paragraph{Failure: when there is no shortcut.}
 Problem 10 ($k=786$) has no known small solution. Claude undid the disguise and searched by hand for 15.5 minutes. Then the app stopped the reply, and DeepSeek ran out of tokens. Generated problem 9 (Table~\ref{tab:synth}) failed for a similar reason. Its constants have 15 digits, and solving it seems to require factoring one of them. Claude tried to factor it by hand for 13.5 minutes before the app stopped. In both cases the app's safety filter stopped the reply during a long hand computation. We count these as no answer. When the only route is a large computation, an LLM without tools has no advantage.
