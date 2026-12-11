@@ -4,6 +4,31 @@ A running record of experiments, newest first. Each entry gives enough detail to
 
 ---
 
+## 2026-12-11 · Brute force on the 10 synthetic benchmarks
+
+**Setup:** `niabench.fast_enumeration.enumerate_fast` on the 10 benchmarks of the 2026-11-22 DeepSeek batch, boxes |xᵢ| ≤ 1, 2, 4, … up to 2000, stopped after at most 10¹⁰ points (about 100 s at the measured 10⁸ points/s on a 2-core cloud VM, close to the median LLM time). Results are not stored in `meta.json`.
+
+**The budget was not matched for n ≥ 4.** The search also stops when the next box no longer fits in memory (`MAX_SLICE`). For n = 4 that happens after |xᵢ| ≤ 64 (about 1 s), and for n = 5 after |xᵢ| ≤ 16 (under 0.1 s). A full 10¹⁰-point search would reach only about |xᵢ| ≤ 150 (n = 4) and ≤ 50 (n = 5). That is far below the planted values, but smaller solutions in that range were not ruled out. #5 and #7 did not run at all.
+
+| # | Benchmark | Result |
+|---|---|---|
+| 1 | `bounded/n3/000069` | **solved** in 19 s: the planted model (164, 807, −337) |
+| 2 | `unbounded/000013` | **solved** in 10 s: the planted model (−36, −639, −596) |
+| 3 | `unbounded/n3/000039` | nothing with \|xᵢ\| ≤ 1024 (10¹⁰ points, 56 s) |
+| 4 | `unbounded/n3/000048` | nothing with \|xᵢ\| ≤ 1024 (10¹⁰ points, 120 s) |
+| 5 | `unbounded/n3/000071` | not run: constants too large for 64-bit evaluation |
+| 6, 8, 9 | `n4/000004`, `n4_m4/000058`, `n4_m5/000003` | nothing with \|xᵢ\| ≤ 64; stopped early by the memory limit (about 1 s) |
+| 7 | `unbounded/n4/000052` | not run: constants too large for 64-bit evaluation |
+| 10 | `unbounded/n5/000075` | nothing with \|xᵢ\| ≤ 16; stopped early by the memory limit |
+
+**Takeaways**
+
+- **Brute force solves 2 / 10, the two with planted values below 1000.** It is faster than both LLMs on these. #2 was missed by DeepSeek, Z3 and cvc5, and took Claude 11 min.
+- The other 8 have planted values of 10⁶–10⁸. For n = 3 the full budget found nothing with |xᵢ| ≤ 1024; for n ≥ 4 the search was cut short (see above).
+- Used in the final report (Table 2).
+
+---
+
 ## 2026-12-07 · cvc5 with the same matched budget on the 10 synthetic benchmarks
 
 **Setup:**
