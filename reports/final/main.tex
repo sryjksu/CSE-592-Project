@@ -23,7 +23,7 @@
 \newcommand{\yes}{\checkmark}
 \newcommand{\no}{--}
 
-\title{Guessing the Unguessable: LLM-Guided Model Finding for Undecidable Integer Arithmetic}
+\title{Solving the Unsolvable: LLM-Guided Model Finding for Undecidable Integer Arithmetic}
 \author{
 Amirali Ebrahimzadeh\textsuperscript{1}
 \hspace{1em}
@@ -43,7 +43,9 @@ University of Michigan}
 \maketitle
 
 \begin{abstract}
-Many tools in program verification ask a solver one question: do these constraints have a solution? For constraints with multiplication over the integers, no algorithm can always answer. Solvers such as Z3 then often reply \unknown{}, even when a solution exists. We ask whether a large language model (LLM) can propose a solution in these cases. Any proposed solution is checked exactly, by plugging it into the constraints. So a wrong guess costs time but is never reported as correct. We built a generator of such problems with known solutions, and we selected hard problems from the SMT-LIB benchmark library. On 10 generated problems that Z3 could not solve, DeepSeek solved 7 and Claude Opus 5.5 solved 9. With a comparable time budget, Z3 solved 3 and cvc5 solved none. Brute-force search solved the 2 problems whose solutions are below 1,000. On 10 benchmark-library problems, the LLMs solved small cube equations that brute force also solves, recalled one famous answer, and proved two problems have no solution. Claude also solved a 72-variable problem that neither solver solved. These are small pilots. They show where LLMs help, but they are not proof that LLMs beat solvers in general.
+Many problems in verification reduce to the question of satisfiability of a set of integer constraints. For constraints with multiplication over integer variables, no algorithm can decide whether the set of constraints has a solution or not. Solvers such as Z3 then often reply \unknown{}, even when a solution exists. We develop a pipeline for generating new integer satisfiability problems, and test Large Language Models (LLMs) on the hard ones where solvers fail. Any proposed solution is mechanically checked and certified, by plugging it into the constraints, so a wrong guess is never reported. 
+
+We generated ~800 synthetic integer satisfiability benchmarks and ran LLMs on 10 hard ones that Z3 could not easily solve: DeepSeek solved 7 and Claude Opus 5.5 solved 9. We also tested the two LLMs and two solvers (Z3 and cvc5) on 10 real-world problems from the 2025 SMT-LIB benchmark library, selected using SMT competition (SMT-COMP) results from 2022--2026. The LLMs solved small cube equations that brute force also solves, recalled one famous answer, and proved two problems have no solution. Claude also solved a 72-variable problem that neither solver solved. These are small pilots. They show where LLMs help, but they are not proof that LLMs beat solvers in general.
 \end{abstract}
 
 \section{Introduction}
