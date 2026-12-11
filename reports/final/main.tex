@@ -180,7 +180,7 @@ Terms are random trees. \textsc{Term}$(h)$ picks an operator by weight, favoring
 \EndProcedure
 \Procedure{TermOfDegree}{$lo$}
   \Repeat
-    \State $t \gets \Call{Simplify}{\Call{Term}{H}}$
+    \State $t \gets \Call{Simplify}{\textsc{Term}(H)}$
   \Until{$lo \le \deg t \le D$}
   \State \Return $t$
 \EndProcedure
