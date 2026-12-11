@@ -7,6 +7,8 @@
 \usepackage{enumitem}
 \usepackage{xcolor,hyperref}
 \usepackage{graphicx}
+\usepackage{algorithm}
+\usepackage[noend]{algpseudocode}
 \usepackage{tikz}
 \usetikzlibrary{positioning,arrows.meta}
 \usepackage{balance}
@@ -107,16 +109,6 @@ real-verymax & 237 & loop-termination problems, status \sat{}, 45--120 variables
 \end{tabularx}
 \end{table*}
 
-\section{Related Work}
-\paragraph{LLMs inside SMT solving.}
-GANRA combines GPU-based gradient search with an LLM to find models of non-linear arithmetic over the \emph{real} numbers \cite{brix2025}. That problem is decidable, and real numbers suit gradient methods. Ours is over the integers, where gradients do not apply directly and the problem is undecidable. AquaForte asks an LLM to propose definitions of unknown functions inside formulas with quantifiers (``for all'', ``exists''), and checks each proposal with a solver \cite{lv2026aqua}. LinguaArray applies the same idea to formulas over arrays \cite{lv2026lingua}. We use the same propose-then-check pattern. But our LLM proposes plain integer values, and checking them needs only arithmetic, not a solver.
-
-\paragraph{Search without LLMs.}
-Local search improves a candidate assignment step by step. It has been combined with the MCSat algorithm for non-linear integer arithmetic \cite{lipparini2025}. This is the strongest search-based approach we know of, and comparing with it is future work. We do compare with the simplest search, which tries every value in a box $|x_i|\le B$ (\emph{brute force}). Any LLM method must beat it to be worth its cost.
-
-\paragraph{Learning and benchmarks.}
-NeuroSAT trained a neural network to predict solutions of Boolean satisfiability problems \cite{selsam2019}. We test general-purpose LLMs with no task-specific training. Semantic fusion builds formulas whose answer is known in advance in order to find bugs in solvers \cite{winterer2020}. Our generator also builds formulas with a known solution, but we use them as test problems for model finding. Finally, recent work argues that problems that are hard for solvers need not be hard for LLMs, and the reverse \cite{verma2026}. Our results support this for integer arithmetic.
-
 \section{Method}
 \begin{figure}[t]
 \centering
@@ -135,13 +127,79 @@ NeuroSAT trained a neural network to predict solutions of Boolean satisfiability
 \label{fig:pipeline}
 \end{figure}
 
-Figure~\ref{fig:pipeline} shows the pipeline. We need hard problems (Sections~\ref{sec:gen}--\ref{sec:smtcomp}), a fixed way to ask the LLM and check its answer (Section~\ref{sec:prompt}), and fair baselines (Section~\ref{sec:baselines}).
+Figure~\ref{fig:pipeline} shows the pipeline. We need hard problems (Sections~\ref{sec:gen}--\ref{sec:smtcomp}), a fixed way to ask the LLM and check its answer (Section~\ref{sec:prompt}), and fair baselines (Section~\ref{sec:baselines}). Our code, all problems, prompts, LLM replies and conversations are at \url{https://github.com/sryjksu/CSE-592-Project}.
 
 \subsection{Generated problems}
 \label{sec:gen}
-Our generator first picks a hidden solution $\sigma$, which we call the \emph{planted model}. It then builds random constraints that $\sigma$ satisfies. For example, it builds a random term $t$ such as $(x_3+x_2)(-2-x_3)$, evaluates it at $\sigma$, and adds the equation $t = t(\sigma)$. It also adds inequalities ($<$, $\le$, $\neq$) that $\sigma$ satisfies. Terms use $+$, $-$, $\times$, and $\mathrm{div}$ and $\mathrm{mod}$ by non-zero constants. Products are kept factored, as in the example. Factored structure is what could make a solution guessable. Finally, the generator runs Z3 and normally keeps only problems that are Z3-unknown. So every kept problem has a known solution, and Z3 could not find one. The LLM never sees the planted model.
+Our generator first picks a hidden solution $\sigma$, which we call the \emph{planted model}. It then builds random constraints that $\sigma$ satisfies. For example, it builds a random term $t$ such as $(x_3+x_2)(-2-x_3)$, evaluates it at $\sigma$, and adds the equation $t = t(\sigma)$. Finally, it runs Z3 and keeps only problems that are Z3-unknown (Section~\ref{sec:example}). So every kept problem has a known solution, and Z3 could not find one. The LLM never sees the planted model. These problems are new, so an LLM cannot have seen them or their solutions during training.
 
-Two presets set the size of the hidden values: \emph{bounded} (values up to 1,000) and \emph{unbounded} (values up to $10^8$). By default a problem has 3 constraints, all of which must hold. We generated 800 problems: 100 for each preset and each number of variables $n\in\{2,3,4,5\}$. For this study we kept every problem, solved or not, to measure how often Z3 fails. We also generated 100 problems each with 4 and 5 constraints ($n=4$, unbounded). These problems are new, so an LLM cannot have seen them or their solutions during training.
+\paragraph{Grammar.}
+A formula $\varphi$ is a conjunction of $m$ clauses over the variables $x_1,\dots,x_n$:
+\begin{align*}
+\varphi &::= C_1 \land \dots \land C_m\\
+C &::= L_1 \lor \dots \lor L_w \qquad (1 \le w \le k)\\
+L &::= A \mid \lnot A\\
+A &::= t = v \mid t \bowtie t, \qquad {\bowtie} \in \{=,\neq,<,\le\}\\
+t &::= x_i \mid c \mid t+t \mid t-t \mid t\times t \mid c\times t\\
+  &\quad\ \mid \mathrm{div}(t,c) \mid \mathrm{mod}(t,c)
+\end{align*}
+Here $c$ is a small constant in $[-10,10]$. Divisors and scale factors have $|c|\ge2$, so division by zero cannot occur. The right side $v$ of an equation is computed, not sampled: it is $t(\sigma)$, which can be very large. The \emph{degree} of a term is its degree as a polynomial: $\deg x_i = 1$, $\deg c = 0$, $\deg(a\times b)=\deg a+\deg b$, $\deg(a\pm b)=\max(\deg a,\deg b)$, and $\deg\mathrm{div}(a,c)=\deg\mathrm{mod}(a,c)=\deg a$. In all our experiments $m=3$ (or 4--5 in one study), $k=1$, so every clause is a single literal and all constraints must hold, terms have height at most $H=3$, and degree at most $D=3$.
+
+\paragraph{Sampling.}
+Algorithm~\ref{alg:gen} walks this grammar top-down. It first samples $\sigma$. Each value has a random sign and magnitude $\mathrm{round}(10^U)$ with $U$ uniform in $[0,E]$, so small and huge values are equally likely on a log scale. The \emph{bounded} preset uses $E=3$ and redraws values above 1,000. The \emph{unbounded} preset uses $E=8$, so values reach $10^8$. Every clause gets one literal that must be true at $\sigma$; this makes $\sigma$ a model of $\varphi$ by construction, and the generator asserts it. A literal is negated with probability 0.2, and its atom is then sampled to have the opposite truth value. An atom is an equation with probability 0.8, otherwise a comparison. Equations must have degree at least 2, so every problem is non-linear. A false equation, needed only under a negation, adds a small offset to $v$.
+
+Terms are random trees. \textsc{Term}$(h)$ picks an operator by weight, favoring multiplication ($\times$:3, $+$:2, $-$:2, $c\times$:1, $\mathrm{div}$:0.5, $\mathrm{mod}$:0.5). Each child stops early as a leaf with probability 0.3, otherwise it recurses with height $h-1$. A leaf is a uniformly chosen variable with probability 0.7, otherwise a constant. Each tree is then simplified and rejection-sampled until its degree fits. Simplification folds constants and removes identities such as $t+0$ and $1\times t$. It deliberately does \emph{not} multiply out products. Factored structure such as $(a-b)(c-d)=v$ is what makes a solution guessable: factoring $v$ limits the choices for both factors.
+
+\begin{algorithm}[t]
+\caption{Sampling a formula with a planted model $\sigma$.}
+\label{alg:gen}
+\footnotesize
+\begin{algorithmic}[1]
+\Procedure{Generate}{$n,m,k,E$}
+  \For{$i=1$ to $n$}
+    \State $U \sim \mathcal{U}[0,E]$;\ $\sigma(x_i) \gets \pm\,\mathrm{round}(10^U)$
+  \EndFor
+  \For{$j=1$ to $m$}
+    \State $w \sim \mathcal{U}\{1,\dots,k\}$;\ $\tau_1 \gets \mathit{true}$;\ $\tau_{2..w} \sim$ coin
+    \State $C_j \gets \bigvee_{l} \Call{Literal}{\sigma,\tau_l}$, in random order
+  \EndFor
+  \State \Return $(\varphi = \bigwedge_j C_j,\ \sigma)$ \Comment{$\sigma \models \varphi$}
+\EndProcedure
+\Procedure{Literal}{$\sigma,\tau$}
+  \State $\nu \gets \mathit{true}$ w.p.\ 0.2;\ $\alpha \gets \tau \oplus \nu$ \Comment{atom truth}
+  \If{coin with p.\ 0.8}
+    \State $t \gets \Call{TermOfDegree}{2}$;\ $v \gets t(\sigma)$
+    \If{$\lnot\alpha$} $v \gets v \pm \delta$,\ $\delta \sim \mathcal{U}\{1..10\}$ \EndIf
+    \State $A \gets (t = v)$
+  \Else
+    \State $t_1, t_2 \gets \Call{TermOfDegree}{1}$
+    \State $A \gets$ random $a \bowtie b$, $\{a,b\}=\{t_1,t_2\}$,
+    \Statex \hspace{\algorithmicindent} whose truth at $\sigma$ is $\alpha$
+  \EndIf
+  \State \Return $\lnot A$ if $\nu$, else $A$
+\EndProcedure
+\Procedure{TermOfDegree}{$lo$}
+  \Repeat
+    \State $t \gets \Call{Simplify}{\Call{Term}{H}}$
+  \Until{$lo \le \deg t \le D$}
+  \State \Return $t$
+\EndProcedure
+\Procedure{Term}{$h$} \Comment{tree of height $\le h$}
+  \If{$h = 0$} \Return \Call{Leaf}{} \EndIf
+  \State $op \gets$ weighted choice ($\times,+,-,c\times,\mathrm{div},\mathrm{mod}$)
+  \State $\textsc{Child}$: \Call{Leaf}{} w.p.\ 0.3 if $h>1$, else \Call{Term}{$h-1$}
+  \If{$op \in \{\mathrm{div},\mathrm{mod}\}$}
+    \State \Return $op(\textsc{Child}, c)$, $2 \le |c| \le 10$
+  \ElsIf{$op = c\times$}
+    \State \Return $c \times \textsc{Child}$, $2 \le |c| \le 10$
+  \EndIf
+  \State \Return $\textsc{Child}\ op\ \textsc{Child}$
+\EndProcedure
+\end{algorithmic}
+\end{algorithm}
+
+\paragraph{What we generated.}
+We generated 800 problems: 100 for each preset and each number of variables $n\in\{2,3,4,5\}$. For this study we kept every problem, solved or not, to measure how often Z3 fails. We also generated 100 problems each with 4 and 5 constraints ($n=4$, unbounded).
 
 \subsection{Problems from the SMT competition}
 \label{sec:smtcomp}
@@ -330,16 +388,20 @@ Our results suggest a simple order of work. First run the solver with several se
 
 \paragraph{Unfinished questions.} We built a prompt for RQ2 (guess one variable, then run Z3) but did not run it at scale. We did not attempt RQ3 (fine-tuning). We did not compare with local search.
 
+\section{Related Work}
+\paragraph{LLMs inside SMT solving.}
+GANRA combines GPU-based gradient search with an LLM to find models of non-linear arithmetic over the \emph{real} numbers \cite{brix2025}. That problem is decidable, and real numbers suit gradient methods. Ours is over the integers, where gradients do not apply directly and the problem is undecidable. AquaForte asks an LLM to propose definitions of unknown functions inside formulas with quantifiers (``for all'', ``exists''), and checks each proposal with a solver \cite{lv2026aqua}. LinguaArray applies the same idea to formulas over arrays \cite{lv2026lingua}. We use the same propose-then-check pattern. But our LLM proposes plain integer values, and checking them needs only arithmetic, not a solver.
+
+\paragraph{Search without LLMs.}
+Local search improves a candidate assignment step by step. It has been combined with the MCSat algorithm for non-linear integer arithmetic \cite{lipparini2025}. This is the strongest search-based approach we know of, and comparing with it is future work. We do compare with the simplest search, which tries every value in a box $|x_i|\le B$ (\emph{brute force}). Any LLM method must beat it to be worth its cost.
+
+\paragraph{Learning and benchmarks.}
+NeuroSAT trained a neural network to predict solutions of Boolean satisfiability problems \cite{selsam2019}. We test general-purpose LLMs with no task-specific training. Semantic fusion builds formulas whose answer is known in advance in order to find bugs in solvers \cite{winterer2020}. Our generator also builds formulas with a known solution, but we use them as test problems for model finding. Finally, recent work argues that problems that are hard for solvers need not be hard for LLMs, and the reverse \cite{verma2026}. Our results support this for integer arithmetic.
+
 \section{Conclusion and Future Work}
 SMT solvers often answer \unknown{} on non-linear integer problems that do have solutions. We tested whether LLMs can fill this gap with guess and check. On 10 generated Z3-unknown problems, DeepSeek solved 7 and Claude 9, against 3 for Z3 and 0 for cvc5 with a matched budget. Every complete LLM answer was correct. On library problems, Claude solved a 72-variable termination problem that both solvers failed on, and both LLMs proved two problems have no solution. The LLMs succeed when a short algebraic path exists. They fail when the only route is a long computation. When solutions are small, brute force beats them. Because answers are checked exactly, using an LLM after the solver fails is safe.
 
 Future work: (1) repeat each run several times on hundreds of problems; (2) add Yices~2 and local search as baselines; (3) run RQ2, where the LLM guesses one value and Z3 completes the model; (4) ask for unsatisfiability proofs in a proof assistant such as Lean, so a machine can check them too; and (5) try fine-tuning (RQ3) once the earlier results are stable.
-
-\section*{Contributions Statement}
-\textbf{Amirali Ebrahimzadeh} built the problem generator, the Z3 runner, the LLM clients and the prompt templates. He ran the 800-problem study and the constraint-count study, the matched-budget Z3 and cvc5 experiments, all Claude runs, and the SMT-COMP selection with its DeepSeek runs. He made the poster and revised the milestone report. \textbf{Tianyiming Jing} built the SMT-LIB index and import pipeline (library joined with competition results), the subsets, the disguise transformation, the brute-force baseline and the Z3-based checker for library problems. He fixed the runner's handling of crashed solver runs, ran the first DeepSeek study on the 10 generated problems, wrote the milestone draft, and revised this report. \textbf{Abhijeet Chahande} wrote the first full draft of this report. All members reviewed the results and the report.
-
-\section*{Use of AI Tools}
-We used AI assistants, including Claude, to help write and test code, analyze results, and draft and edit documentation, the poster and this report. We reviewed all code, ran the test suite, and checked every number in this report against our logged results. We checked all citations against their original sources. Separately, DeepSeek and Claude are the \emph{subjects} of our experiments. Their prompts, replies and conversations are stored in our repository, at \url{https://github.com/sryjksu/CSE-592-Project}.
 
 \begin{thebibliography}{12}
 \bibitem{matiyasevich1970}
