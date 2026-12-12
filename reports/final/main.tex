@@ -50,7 +50,7 @@ We generated 800 synthetic integer satisfiability benchmarks and ran LLMs on 10 
 
 \section{Introduction}
 \label{sec:intro}
-A \emph{constraint solver} takes a set of constraints and searches for values of the variables that satisfy all of them. Such values are called a \emph{model}. SMT solvers (``satisfiability modulo theories'') are constraint solvers for constraints over numbers, arrays and other data types. Program verifiers and symbolic execution tools call them constantly. In these tools a model is often a concrete input that makes a program fail, so finding it is the whole point.
+A \emph{constraint solver} takes a set of constraints and searches for values of the variables that satisfy all of them. Such values are called a \emph{model}. SMT solvers (``satisfiability modulo theories'') are constraint solvers for constraints over numbers, arrays and other data types. Program verifiers and symbolic execution tools call them constantly. In these tools a model is often a concrete input that makes a program fail, so satisfying model discovery can translate to bug discovery. For example, VeriEQL checks whether two SQL queries are equivalent by encoding them as SMT constraints; a model is a small database on which the queries disagree \cite{he2024verieql}.
 
 This project is about one family of constraints: \emph{quantifier-free non-linear integer arithmetic}, called \qfnia{} in the SMT-LIB standard \cite{smtlib2025}. Variables are integers, and constraints may use $+$, $-$, $\times$, integer division and remainder. Deciding whether such constraints have a solution is \emph{undecidable}: no algorithm answers correctly on every input. This follows from the negative solution of Hilbert's tenth problem \cite{matiyasevich1970}. Solvers such as Z3 \cite{demoura2008} and cvc5 \cite{barbosa2022} therefore use heuristics. When the heuristics fail within the time limit, the solver answers \unknown{}. This answer does not say that no solution exists. It says only that the solver did not find out.
 
@@ -434,6 +434,8 @@ D. Selsam et al. Learning a SAT solver from single-bit supervision. In \emph{ICL
 D. Winterer, C. Zhang, and Z. Su. Validating SMT solvers via semantic fusion. In \emph{PLDI}, 2020.
 \bibitem{verma2026}
 L. Verma. Solver-hard is not model-hard: A hardness-controlled diagnostic for LLM constraint reasoning. arXiv:2607.17047, 2026.
+\bibitem{he2024verieql}
+Y. He, P. Zhao, X. Wang, and Y. Wang. VeriEQL: Bounded equivalence verification for complex SQL queries with integrity constraints. \emph{Proc. ACM Program. Lang.} 8(OOPSLA1), 2024.
 \bibitem{smtlib2025}
 C. Barrett, P. Fontaine, and C. Tinelli. The SMT-LIB Standard: Version 2.6, 2017; SMT-LIB 2025 benchmark release, \url{https://zenodo.org/records/16740866}.
 \bibitem{smtcomp}
