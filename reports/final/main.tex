@@ -370,28 +370,16 @@ Problem 10 ($k=786$) has no known small solution. Claude undid the disguise and 
 \section{Discussion}
 \label{sec:discussion}
 \paragraph{When does guess and check work?}
-It works when the constraints hide a short algebraic path to the answer. Typical steps were factoring a large constant, using divisibility, requiring a number to be a perfect square, and filtering candidates by remainders (``modular filters''). Such paths lead to values in the millions, far beyond any box that brute force can search. Z3 found such solutions only with lucky seeds, if at all. This is why Claude solved generated problems 3--8, whose values are in the millions.
+It works when the constraints hide a short algebraic path to the answer. Typical steps were factoring a large constant, using divisibility, requiring a number to be a perfect square, and filtering candidates by remainders (``modular filters''). Such paths lead to values in the millions, far beyond any box that brute force can search, and Z3 found such solutions only with lucky seeds, if at all. This is why Claude solved generated problems 3--8. We expected LLMs to help on factored structure, since our generator keeps it on purpose. We did not expect every proposed model to be correct (16 of 16 on generated problems, 12 of 12 on library problems), nor the solved sets to be nested so cleanly.
 
 \paragraph{When does it fail?}
-It fails in three ways. First, some problems need a long computation, such as factoring a 15-digit number. The LLM then runs out of tokens or time. Second, when the solution is small, brute force is faster and much cheaper, as on generated problems 1--2 and the four cube equations. Third, on famous problems the LLM may recall rather than reason, so success there says little about new problems.
-
-\paragraph{Were the gains expected?}
-Partly. We expected LLMs to help on factored structure, and our generator keeps that structure on purpose. We did not expect every model the LLMs proposed to be correct: 16 of 16 on generated problems and 12 of 12 on library problems. We also did not expect the solved sets to be nested so cleanly. The machine-dependence of Z3's answers was a surprise, and it affects how benchmarks should be labeled.
+It fails in three ways. First, when the only route is a long computation, such as factoring a 15-digit number, the LLM runs out of tokens or time (Section~\ref{sec:smtres}). Second, when the solution is small, brute force is faster and much cheaper, as on generated problems 1--2 and the four cube equations. Third, on famous problems the LLM may recall rather than reason, so success there says little about new problems.
 
 \paragraph{A practical recipe.}
 Our results suggest a simple order of work. First run the solver with several seeds, which is cheap. Then try a small brute-force box. Ask an LLM only if both fail, and always check its answer. Because checking is exact, adding the LLM can only add correct answers.
 
-\section{Limitations}
-\label{sec:limitations}
-\paragraph{Small samples.} We tested 10 generated and 10 library problems, each LLM once per problem. This shows what can happen, not how often. The library problems were picked by family, not at random.
-
-\paragraph{Unequal LLM setups.} DeepSeek ran through an API with exact time and token counts. Claude ran in a consumer app. We have its reported thinking time but no token counts, and the app adds its own hidden system prompt. Twice the app stopped a long reply. We compare the two models by problems solved, not by cost.
-
-\paragraph{Solver labels.} Z3's answer depends on version, strategy, seed, time limit and hardware (Section~\ref{sec:artifacts}). A Z3-unknown label describes one setup, not the problem itself. cvc5 was a weak baseline on these problems. A stronger second solver, such as Yices~2 with its MCSat engine, would make the comparison tougher.
-
-\paragraph{Recall.} Disguise hides the surface form of famous problems, but an LLM can undo it, as problem 9 shows. Generated problems avoid this risk because they are new.
-
-\paragraph{Missing baseline.} We did not compare with local search \cite{lipparini2025}, the strongest search-based approach we know of.
+\paragraph{Threats to validity.}
+We tested 10 generated and 10 library problems, each LLM once per problem. This shows what can happen, not how often, and the library problems were picked by family, not at random. The two LLM setups differ: DeepSeek ran through an API with exact time and token counts, while Claude ran in a consumer app with its own hidden system prompt, no token counts, and two replies stopped by the app. We therefore compare the models by problems solved, not by cost. A Z3-unknown label describes one version, strategy, seed, time limit and machine, not the problem itself (Section~\ref{sec:artifacts}). cvc5 was a weak baseline on these problems, and we did not compare with Yices~2 or with local search \cite{lipparini2025}. Finally, disguise hides the surface form of famous problems, but an LLM can undo it, as problem 9 shows; generated problems avoid this risk because they are new.
 
 \section{Related Work}
 \paragraph{LLMs inside SMT solving.}
@@ -403,10 +391,27 @@ Local search improves a candidate assignment step by step. It has been combined 
 \paragraph{Learning and benchmarks.}
 NeuroSAT trained a neural network to predict solutions of Boolean satisfiability problems \cite{selsam2019}. We test general-purpose LLMs with no task-specific training. Semantic fusion builds formulas whose answer is known in advance in order to find bugs in solvers \cite{winterer2020}. Our generator also builds formulas with a known solution, but we use them as test problems for model finding. Finally, recent work argues that problems that are hard for solvers need not be hard for LLMs, and the reverse \cite{verma2026}. Our results support this for integer arithmetic.
 
-\section{Conclusion and Future Work}
-SMT solvers often answer \unknown{} on non-linear integer problems that do have solutions. We tested whether LLMs can fill this gap with guess and check. On 10 generated Z3-unknown problems, DeepSeek solved 7 and Claude 9, against 3 for Z3 and 0 for cvc5 with a matched budget. Every complete LLM answer was correct. On library problems, Claude solved a 72-variable termination problem that both solvers failed on, and both LLMs proved two problems have no solution. The LLMs succeed when a short algebraic path exists. They fail when the only route is a long computation. When solutions are small, brute force beats them. Because answers are checked exactly, using an LLM after the solver fails is safe.
+\section{Future Work}
+\paragraph{Scale up.}
+Each LLM call took one to two minutes (median 80 seconds for Claude and 116 seconds for DeepSeek over all our runs), and every solver baseline ran on one laptop. Hundreds of problems, with several runs per problem and model, need server compute for the solvers and API credit for the LLMs. This would turn our pilot counts into success rates with confidence intervals.
 
-Future work: (1) repeat each run several times on hundreds of problems; (2) add Yices~2 and local search as baselines; (3) test partial guesses, where the LLM proposes one value and Z3 completes the model; (4) ask for unsatisfiability proofs in a proof assistant such as Lean, so a machine can check them too; and (5) try fine-tuning a model on generated problems once the earlier results are stable.
+\paragraph{Stronger baselines.}
+cvc5 solved almost nothing here. Yices~2 with its MCSat engine and MCSat with local search \cite{lipparini2025} are the strongest non-LLM competitors, and an LLM method should be measured against them.
+
+\paragraph{LLMs with tools.}
+Both of our no-answer failures were long hand computations. An LLM with a code interpreter could factor a 15-digit number in seconds. The checker stays the same, so answers remain certified.
+
+\paragraph{Partial guesses.}
+Full models worked well, so we did not pursue a weaker form: the LLM guesses only the values of a few hard variables, and Z3 completes the model. This may help on large problems, such as the 72-variable termination problem, where writing out every value is long and error-prone.
+
+\paragraph{Machine-checked proofs of no solution.}
+Both LLMs argued that two library problems have no solution, and we checked these arguments by hand. Asking for proofs in a proof assistant such as Lean would let a machine check them too.
+
+\paragraph{Fine-tuning.}
+Our generator produces unlimited problems with known solutions, which is ready-made training data. Fine-tuning a smaller model on it could show whether the algebraic tricks above can be learned cheaply.
+
+\section{Conclusion}
+SMT solvers often answer \unknown{} on non-linear integer problems that do have solutions. We showed that LLMs, used in a guess-and-check loop, solve many problems on which Z3 and cvc5 fail, and that exact checking makes this safe: a wrong answer is never accepted. LLMs succeed when a short algebraic path exists. They lose to brute force when solutions are small, and they fail when the only route is a long computation. An LLM is therefore a useful last step after the solver and a small search have failed.
 
 \begin{thebibliography}{12}
 \bibitem{matiyasevich1970}
