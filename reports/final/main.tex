@@ -54,18 +54,18 @@ A \emph{constraint solver} takes a set of constraints and searches for values of
 
 This project is about one family of constraints: \emph{quantifier-free non-linear integer arithmetic}, called \qfnia{} in the SMT-LIB standard \cite{smtlib2025}. Variables are integers, and constraints may use $+$, $-$, $\times$, integer division and remainder. Deciding whether such constraints have a solution is \emph{undecidable}: no algorithm answers correctly on every input. This follows from the negative solution of Hilbert's tenth problem \cite{matiyasevich1970}. Solvers such as Z3 \cite{demoura2008} and cvc5 \cite{barbosa2022} therefore use heuristics. When the heuristics fail within the time limit, the solver answers \unknown{}. This answer does not say that no solution exists. It says only that the solver did not find out.
 
-A solution can be hard for a solver and still easy for a person who sees the structure. Section~\ref{sec:example} shows an example. Once one notices how two large constants are related, the solution follows from factoring a number by hand. LLMs are trained on a great deal of mathematics, so they might notice such structure as well. An LLM can be wrong, of course. But here every proposed model can be checked exactly: we substitute the values and evaluate each constraint. So the LLM can waste time, but it can never make us accept a wrong answer. We call this setup \emph{guess and check}.
+A solution can be hard for a solver and still easy for a person who sees the structure. Section~\ref{sec:example} shows an example. Once one notices how two large constants are related, the solution follows from factoring a number by hand. LLMs are trained on a great deal of mathematics, so they might notice such structure as well. An LLM can be wrong, of course. But here every proposed model can be checked exactly: we substitute the values and evaluate each constraint. So a wrong model will never be accepted. We call this setup \emph{guess and check}.
 
-We study three research questions (RQs):
-\begin{itemize}
-  \item \textbf{RQ1 (the solver gap):} How often does Z3 answer \unknown{} on satisfiable \qfnia{} problems, and does the failure survive more time, more seeds and a second solver?
-  \item \textbf{RQ2 (LLM models):} On problems where Z3 answers \unknown{}, can an LLM with no tools propose a complete model that passes exact checking? How does it compare with Z3, cvc5 and brute-force search under a matched time budget?
-  \item \textbf{RQ3 (when and why):} What problem structure lets an LLM succeed, what makes it fail, and when is success recall of a known answer rather than reasoning?
-\end{itemize}
-Sections~\ref{sec:zfail} and~\ref{sec:artifacts} answer RQ1, Sections~\ref{sec:matched} and~\ref{sec:smtres} answer RQ2, and Section~\ref{sec:discussion} answers RQ3.
+\paragraph{Symbolic and neural AI.}
+SMT solvers are classical, \emph{symbolic} AI: they search with exact logical rules, and every answer they give is correct. LLMs are modern, \emph{neural} AI: they spot patterns learned from data, but they can be wrong. Neither is enough alone. A solver can fail on problems whose structure an LLM sees at once. But simply handing every satisfiability problem to an LLM is not practical either: an LLM call takes minutes and costs money, while a solver answers most problems in milliseconds for free. So the LLM should be called only where the solver fails. A second difficulty is evaluation. LLMs may have been trained on the public SMT benchmarks and on published solutions to famous problems. Success on those benchmarks may then be recall, not reasoning. Fair evaluation therefore needs new problems, with known answers, that no model has seen. This is why we built a generator.
 
 \paragraph{Contributions.}
-(1) A generator of \qfnia{} problems with a hidden known solution, which keeps only problems that Z3 fails on. (2) A benchmark set built from the 2025 SMT-LIB release and five years of SMT competition results. It includes a ``disguise'' transformation that makes famous problems unrecognizable while keeping them equivalent. (3) A guess-and-check pipeline with exact answer checking. (4) A comparison of two LLMs with brute-force search and with Z3 and cvc5, where each solver gets at least as much time as the LLM.
+\begin{enumerate}
+  \item A \textbf{generator} of new \qfnia{} problems with a planted, known solution (Section~\ref{sec:gen}). It produces unlimited problems that are hard for Z3 and unseen by any LLM, so it can test both SMT solvers and LLMs on satisfiability.
+  \item An \textbf{evaluation} of LLMs on problems where solvers answer \unknown{}, against Z3, cvc5 and brute-force search with a matched time budget (Section~\ref{sec:matched}). LLMs proved very effective: on 10 generated problems DeepSeek solved 7 and Claude 9, against 3 for Z3 and 0 for cvc5, and none of their proposed models was wrong.
+  \item A \textbf{benchmark set from the SMT competition} and an analysis of where LLMs help (Sections~\ref{sec:smtres} and~\ref{sec:discussion}). Claude solved a 72-variable termination problem on which both solvers failed, and both LLMs proved two problems have no solution. A \emph{disguise} transformation exposed one case of recall, and small solutions are found faster by brute force.
+\end{enumerate}
+Section~\ref{sec:example} defines the problem with a running example. Section~\ref{sec:method} describes our method, Section~\ref{sec:results} the results, and Section~\ref{sec:discussion} what they mean.
 
 \section{Problem and Running Example}
 \label{sec:example}
@@ -112,6 +112,7 @@ real-verymax & 237 & loop-termination problems, status \sat{}, 45--120 variables
 \end{table*}
 
 \section{Method}
+\label{sec:method}
 \begin{figure}[t]
 \centering
 \footnotesize
@@ -278,6 +279,7 @@ Our brute-force baseline tries all values in growing boxes $|x_i|\le 1,2,4,8,\do
 For each method we report how many problems it \emph{solved}, meaning that it returned a model our checker accepts. For LLMs we also count \emph{wrong} answers (a complete answer that fails a constraint), \emph{no answer} (the reply ends without a complete answer), and \emph{no-solution claims} (the LLM argues that no model exists). We report time and tokens where recorded. An answer that repeats a published solution is marked as \emph{recall}.
 
 \section{Results}
+\label{sec:results}
 \subsection{How often Z3 fails on generated problems}
 \label{sec:zfail}
 Of the 800 generated problems, 30 (3.75\%) were Z3-unknown. Another 45 were \emph{seed-sensitive}: some of the six runs found a model and others did not. 27 of the 30 failures came from the unbounded preset, so larger hidden values make problems harder for Z3. More variables did not always mean harder problems: for the unbounded preset, failures peaked at $n=4$ (11 of 100). More constraints did not make problems harder either: with $n=4$, Z3 failed on 11 problems with 3 constraints, 7 with 4, and 6 with 5. With 100 problems per group, these differences are small.
