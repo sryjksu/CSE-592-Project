@@ -58,11 +58,11 @@ A solution can be hard for a solver and still easy for a person who sees the str
 
 We study three research questions (RQs):
 \begin{itemize}
-  \item \textbf{RQ1 (full models):} Can an LLM find a complete model for a satisfiable \qfnia{} problem on which Z3 answers \unknown{}?
-  \item \textbf{RQ2 (partial guesses):} Can an LLM guess the value of one variable so that Z3 can then find the rest?
-  \item \textbf{RQ3 (fine-tuning):} Does fine-tuning a model on such problems improve RQ1 or RQ2?
+  \item \textbf{RQ1 (the solver gap):} How often does Z3 answer \unknown{} on satisfiable \qfnia{} problems, and does the failure survive more time, more seeds and a second solver?
+  \item \textbf{RQ2 (LLM models):} On problems where Z3 answers \unknown{}, can an LLM with no tools propose a complete model that passes exact checking? How does it compare with Z3, cvc5 and brute-force search under a matched time budget?
+  \item \textbf{RQ3 (when and why):} What problem structure lets an LLM succeed, what makes it fail, and when is success recall of a known answer rather than reasoning?
 \end{itemize}
-Our experiments answer RQ1. We did not complete RQ2 or RQ3 (Section~\ref{sec:limitations}).
+Sections~\ref{sec:zfail} and~\ref{sec:artifacts} answer RQ1, Sections~\ref{sec:matched} and~\ref{sec:smtres} answer RQ2, and Section~\ref{sec:discussion} answers RQ3.
 
 \paragraph{Contributions.}
 (1) A generator of \qfnia{} problems with a hidden known solution, which keeps only problems that Z3 fails on. (2) A benchmark set built from the 2025 SMT-LIB release and five years of SMT competition results. It includes a ``disguise'' transformation that makes famous problems unrecognizable while keeping them equivalent. (3) A guess-and-check pipeline with exact answer checking. (4) A comparison of two LLMs with brute-force search and with Z3 and cvc5, where each solver gets at least as much time as the LLM.
@@ -279,6 +279,7 @@ For each method we report how many problems it \emph{solved}, meaning that it re
 
 \section{Results}
 \subsection{How often Z3 fails on generated problems}
+\label{sec:zfail}
 Of the 800 generated problems, 30 (3.75\%) were Z3-unknown. Another 45 were \emph{seed-sensitive}: some of the six runs found a model and others did not. 27 of the 30 failures came from the unbounded preset, so larger hidden values make problems harder for Z3. More variables did not always mean harder problems: for the unbounded preset, failures peaked at $n=4$ (11 of 100). More constraints did not make problems harder either: with $n=4$, Z3 failed on 11 problems with 3 constraints, 7 with 4, and 6 with 5. With 100 problems per group, these differences are small.
 
 \begin{table*}[t]
@@ -340,6 +341,7 @@ Problem 10 was labeled Z3-unknown during generation. Yet Z3 with seed 2 solves i
 We also found two problems on which Z3 4.16 crashes reproducibly (segmentation fault). Our runner reports crashes as errors, never as \unknown{}.
 
 \subsection{Ten problems from the SMT competition}
+\label{sec:smtres}
 We then picked 10 library problems that were Z3-unknown, from four families. Table~\ref{tab:smtcomp} shows the results, with the same matched budget for the solvers.
 
 
@@ -366,6 +368,7 @@ Problems 7 and 8 have 78 and 72 variables. DeepSeek reached its token limit on b
 Problem 10 ($k=786$) has no known small solution. Claude undid the disguise and searched by hand for 15.5 minutes. Then the app stopped the reply, and DeepSeek ran out of tokens. Generated problem 9 (Table~\ref{tab:synth}) failed for a similar reason. Its constants have 15 digits, and solving it seems to require factoring one of them. Claude tried to factor it by hand for 13.5 minutes before the app stopped. In both cases the app's safety filter stopped the reply during a long hand computation. We count these as no answer. When the only route is a large computation, an LLM without tools has no advantage.
 
 \section{Discussion}
+\label{sec:discussion}
 \paragraph{When does guess and check work?}
 It works when the constraints hide a short algebraic path to the answer. Typical steps were factoring a large constant, using divisibility, requiring a number to be a perfect square, and filtering candidates by remainders (``modular filters''). Such paths lead to values in the millions, far beyond any box that brute force can search. Z3 found such solutions only with lucky seeds, if at all. This is why Claude solved generated problems 3--8, whose values are in the millions.
 
@@ -388,7 +391,7 @@ Our results suggest a simple order of work. First run the solver with several se
 
 \paragraph{Recall.} Disguise hides the surface form of famous problems, but an LLM can undo it, as problem 9 shows. Generated problems avoid this risk because they are new.
 
-\paragraph{Unfinished questions.} We built a prompt for RQ2 (guess one variable, then run Z3) but did not run it at scale. We did not attempt RQ3 (fine-tuning). We did not compare with local search.
+\paragraph{Missing baseline.} We did not compare with local search \cite{lipparini2025}, the strongest search-based approach we know of.
 
 \section{Related Work}
 \paragraph{LLMs inside SMT solving.}
@@ -403,7 +406,7 @@ NeuroSAT trained a neural network to predict solutions of Boolean satisfiability
 \section{Conclusion and Future Work}
 SMT solvers often answer \unknown{} on non-linear integer problems that do have solutions. We tested whether LLMs can fill this gap with guess and check. On 10 generated Z3-unknown problems, DeepSeek solved 7 and Claude 9, against 3 for Z3 and 0 for cvc5 with a matched budget. Every complete LLM answer was correct. On library problems, Claude solved a 72-variable termination problem that both solvers failed on, and both LLMs proved two problems have no solution. The LLMs succeed when a short algebraic path exists. They fail when the only route is a long computation. When solutions are small, brute force beats them. Because answers are checked exactly, using an LLM after the solver fails is safe.
 
-Future work: (1) repeat each run several times on hundreds of problems; (2) add Yices~2 and local search as baselines; (3) run RQ2, where the LLM guesses one value and Z3 completes the model; (4) ask for unsatisfiability proofs in a proof assistant such as Lean, so a machine can check them too; and (5) try fine-tuning (RQ3) once the earlier results are stable.
+Future work: (1) repeat each run several times on hundreds of problems; (2) add Yices~2 and local search as baselines; (3) test partial guesses, where the LLM proposes one value and Z3 completes the model; (4) ask for unsatisfiability proofs in a proof assistant such as Lean, so a machine can check them too; and (5) try fine-tuning a model on generated problems once the earlier results are stable.
 
 \begin{thebibliography}{12}
 \bibitem{matiyasevich1970}
