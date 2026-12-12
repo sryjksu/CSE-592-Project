@@ -45,7 +45,7 @@ University of Michigan}
 \begin{abstract}
 Many problems in verification reduce to the question of satisfiability of a set of integer constraints. For constraints with multiplication over integer variables, no algorithm can decide whether the set of constraints has a solution or not. Solvers such as Z3 then often reply \unknown{}, even when a solution exists. We develop a pipeline for generating new integer satisfiability problems, and test Large Language Models (LLMs) on the hard ones where solvers fail. Any proposed solution is mechanically checked and certified, by plugging it into the constraints, so a wrong guess is never reported. 
 
-We generated 800 synthetic integer satisfiability benchmarks and ran LLMs on 10 hard ones on which Z3 answered \unknown{}: DeepSeek solved 7 and Claude Opus 5.5 solved 9, against 3 for Z3 and 0 for cvc5 with a matched time budget. We also tested the two LLMs and two solvers (Z3 and cvc5) on 10 real-world problems from the 2025 SMT-LIB benchmark library, selected using SMT competition (SMT-COMP) results from 2022--2026. The LLMs solved small cube equations, recalled one famous answer, and proved two problems have no solution. Claude also solved a 72-variable problem that neither solver solved. One answer was recalled from the literature, which shows why new generated problems are needed.
+We generated 800 synthetic integer satisfiability benchmarks and ran LLMs on 10 hard ones on which Z3 answered \unknown{}: DeepSeek solved 7 and Claude Opus 5.5 solved 9, against 3 for Z3 and 0 for cvc5 with a matched time budget. We also tested the two LLMs and two solvers (Z3 and cvc5) on 10 real-world problems from the 2025 SMT-LIB benchmark library, selected using SMT competition (SMT-COMP) results from 2022--2026. The LLMs solved small cube equations and proved two problems have no solution. Claude also solved a 72-variable problem that neither solver solved. One answer was recalled from the literature, which shows why new generated problems are needed.
 \end{abstract}
 
 \section{Introduction}
@@ -388,29 +388,27 @@ We tested 10 generated and 10 library problems, each LLM once per problem. This 
 GANRA combines GPU-based gradient search with an LLM to find models of non-linear arithmetic over the \emph{real} numbers \cite{brix2025}. That problem is decidable, and real numbers suit gradient methods. Ours is over the integers, where gradients do not apply directly and the problem is undecidable. AquaForte asks an LLM to propose definitions of unknown functions inside formulas with quantifiers (``for all'', ``exists''), and checks each proposal with a solver \cite{lv2026aqua}. LinguaArray applies the same idea to formulas over arrays \cite{lv2026lingua}. We use the same propose-then-check pattern. But our LLM proposes plain integer values, and checking them needs only arithmetic, not a solver.
 
 \paragraph{Search without LLMs.}
-Local search improves a candidate assignment step by step. It has been combined with the MCSat algorithm for non-linear integer arithmetic \cite{lipparini2025}. This is the strongest search-based approach we know of, and comparing with it is future work. We do compare with the simplest search, which tries every value in a box $|x_i|\le B$ (\emph{brute force}). Any LLM method must beat it to be worth its cost.
+Local search improves a candidate assignment step by step. It has been combined with the MCSat algorithm for non-linear integer arithmetic \cite{lipparini2025}. This is the strongest search-based approach we know of; we did not compare with it. We do compare with the simplest search, which tries every value in a box $|x_i|\le B$ (\emph{brute force}). Any LLM method must beat it to be worth its cost.
 
 \paragraph{Learning and benchmarks.}
 NeuroSAT trained a neural network to predict solutions of Boolean satisfiability problems \cite{selsam2019}. We test general-purpose LLMs with no task-specific training. Semantic fusion builds formulas whose answer is known in advance in order to find bugs in solvers \cite{winterer2020}. Our generator also builds formulas with a known solution, but we use them as test problems for model finding. Finally, recent work argues that problems that are hard for solvers need not be hard for LLMs, and the reverse \cite{verma2026}. Our results support this for integer arithmetic.
 
 \section{Future Work}
+\paragraph{Checkable proofs of no solution (main direction).}
+Today a solver's \unknown{} leaves two questions open, and our pipeline closes only one: a proposed model can be checked, but a claim that no model exists cannot. Both LLMs argued that two library problems have no solution, and we checked these arguments by hand. The next step is to prompt the LLM for a proof that a machine can check, either in a proof assistant such as Lean or as a certificate that an SMT solver can verify. Such a proof builds a contradiction from the constraints, for example by working modulo a well-chosen number, as in problems 5 and 6. This would be a major leap: guess and check would then cover both outcomes, \sat{} with a model and \unsat{} with a proof, and neither answer would need to be trusted. One caveat remains. The model should list every axiom and assumption its proof relies on. A proof that quietly uses a famous non-trivial theorem as an assumption is only as trustworthy as that assumption, so such cases still need review. This is our main line of future work.
+
 \paragraph{Scale up.}
 Each LLM call took one to two minutes (median 80 seconds for Claude and 116 seconds for DeepSeek over all our runs), and every solver baseline ran on one laptop. Hundreds of problems, with several runs per problem and model, need server compute for the solvers and API credit for the LLMs. This would turn our pilot counts into success rates with confidence intervals.
 
-\paragraph{Stronger baselines.}
-cvc5 solved almost nothing here. Yices~2 with its MCSat engine and MCSat with local search \cite{lipparini2025} are the strongest non-LLM competitors, and an LLM method should be measured against them.
-
 \paragraph{LLMs with tools.}
-Both of our no-answer failures were long hand computations. An LLM with a code interpreter could factor a 15-digit number in seconds. The checker stays the same, so answers remain certified.
+Both of our no-answer failures were long hand computations. An LLM with a code interpreter could factor a 15-digit number in no time. The checker stays the same, so answers remain certified.
 
 \paragraph{Partial guesses.}
 Full models worked well, so we did not pursue a weaker form: the LLM guesses only the values of a few hard variables, and Z3 completes the model. This may help on large problems, such as the 72-variable termination problem, where writing out every value is long and error-prone.
 
-\paragraph{Machine-checked proofs of no solution.}
-Both LLMs argued that two library problems have no solution, and we checked these arguments by hand. Asking for proofs in a proof assistant such as Lean would let a machine check them too.
-
 \paragraph{Fine-tuning.}
 Our generator produces unlimited problems with known solutions, which is ready-made training data. Fine-tuning a smaller model on it could show whether the algebraic tricks above can be learned cheaply.
+
 
 \section{Conclusion}
 SMT solvers often answer \unknown{} on non-linear integer problems that do have solutions. We showed that LLMs, used in a guess-and-check loop, solve many problems on which Z3 and cvc5 fail, and that exact checking makes this safe: a wrong answer is never accepted. LLMs succeed when a short algebraic path exists. They lose to brute force when solutions are small, and they fail when the only route is a long computation. An LLM is therefore a useful last step after the solver and a small search have failed.
