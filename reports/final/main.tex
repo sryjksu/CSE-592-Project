@@ -67,7 +67,7 @@ SMT solvers are classical, \emph{symbolic} AI: they search with exact logical ru
 \end{enumerate}
 Section~\ref{sec:example} defines the problem with a running example. Section~\ref{sec:method} describes our method, Section~\ref{sec:results} the results, and Section~\ref{sec:discussion} what they mean.
 
-\section{Problem and Running Example}
+\section{Problem Formulation}
 \label{sec:example}
 \paragraph{Input and output.}
 The input is a list of constraints over integer variables $x_1,\dots,x_n$ on which Z3 answers \unknown{}. The LLM sees the constraints as numbered lines of ordinary math notation. The output is one integer per variable. The answer counts as \emph{solved} only if every constraint holds after substitution. We use the SMT-LIB meaning of $\mathrm{div}$ and $\mathrm{mod}$ (Euclidean division): the remainder $\mathrm{mod}(a,c)$ is always between $0$ and $|c|-1$, and $a = c\cdot\mathrm{div}(a,c) + \mathrm{mod}(a,c)$.
@@ -111,7 +111,7 @@ real-verymax & 237 & loop-termination problems, status \sat{}, 45--120 variables
 \end{tabularx}
 \end{table*}
 
-\section{Method}
+\section{Proposed Satisfiability Solving Pipeline}
 \label{sec:method}
 \begin{figure}[t]
 \centering
@@ -354,7 +354,7 @@ Both LLMs solved all four disguised cube equations from the \texttt{math-solved-
 Problem 9 is a disguised version of $x^3+y^3+z^3=39$, which no competition solver ever solved. Both LLMs undid the disguise and then gave the published solution $134476^3+117367^3-159380^3=39$. Claude said openly that it remembered this solution rather than deriving it. DeepSeek's reasoning likewise recognizes ``the famous problem''. Disguise hid the surface form, but once undone, the LLMs recognized the problem. We count this as recall, not reasoning.
 
 \paragraph{Proofs that no solution exists.}
-Problems 5 and 6 come from program verification. The library lists their status as \unknown{}, and no competition solver decided them. Both LLMs argued that they have \emph{no} solution, so their answers fail our checker, as they predicted. We verified both arguments ourselves. In problem 5, working modulo $2^{32}$ shows that two of the constraints contradict each other. In problem 6, $6n^5+15n^4+10n^3+29n$ is always divisible by 30, which a constraint forbids. We checked this for all 30 remainders of $n$ modulo 30. Neither Z3 nor cvc5 proved this in 32 runs. This is outside RQ2, which asks for models, but it shows that the LLMs' analysis is useful even when no model exists.
+Problems 5 and 6 come from program verification. The library lists their status as \unknown{}, and no competition solver decided them. Both LLMs argued that they have \emph{no} solution, so their answers fail our checker, as they predicted. We verified both arguments ourselves. In problem 5, working modulo $2^{32}$ shows that two of the constraints contradict each other. In problem 6, $6n^5+15n^4+10n^3+29n$ is always divisible by 30, which a constraint forbids. We checked this for all 30 remainders of $n$ modulo 30. Neither Z3 nor cvc5 proved this in 32 runs. This goes beyond model finding, but it shows that the LLMs' analysis is useful even when no model exists.
 
 \paragraph{Large termination problems.}
 Problems 7 and 8 have 78 and 72 variables. DeepSeek reached its token limit on both. Claude solved both. It recognized each problem as a proof about a loop and built the proof by hand: a ranking function or an invariant (a property that holds before and after every iteration), plus Farkas multipliers. It then read off all variable values. On problem 7, Z3 also succeeded (in a 218-second run and in 3 restarts). Problem 8 is the strongest single result in this project: Claude solved it, and Z3 and cvc5 failed in all 64 runs. Figure~\ref{fig:venn} summarizes which method solved which problem.
