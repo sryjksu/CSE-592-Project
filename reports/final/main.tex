@@ -134,7 +134,7 @@ Figure~\ref{fig:pipeline} shows the pipeline. We need hard problems (Sections~\r
 
 \subsection{Generated problems}
 \label{sec:gen}
-Our generator first picks a hidden solution $\sigma$, which we call the \emph{planted model}. It then builds random constraints that $\sigma$ satisfies. For example, it builds a random term $t$ such as $(x_3+x_2)(-2-x_3)$, evaluates it at $\sigma$, and adds the equation $t = t(\sigma)$. Finally, it runs Z3 and keeps only problems that are Z3-unknown (Section~\ref{sec:example}). So every kept problem has a known solution, and Z3 could not find one. The LLM never sees the planted model. These problems are new, so an LLM cannot have seen them or their solutions during training.
+Our generator first picks a hidden solution $\sigma$, which we call the \emph{planted model}. It then builds random constraints that $\sigma$ satisfies. For example, it builds a random term $t$ such as $(x_3+x_2)(-2-x_3)$, evaluates it at $\sigma$, and adds the equation $t = t(\sigma)$. Finally, it runs Z3 and keeps only problems that are Z3-unknown (Section~\ref{sec:example}). This filter is deliberately light: only six 10-second runs. Our experiments later give Z3 a much larger budget (Section~\ref{sec:baselines}). So every kept problem has a known solution, and Z3 could not find one. The LLM never sees the planted model. These problems are new, so an LLM cannot have seen them or their solutions during training.
 
 \paragraph{Grammar.}
 A formula $\varphi$ is a conjunction of $m$ clauses over the variables $x_1,\dots,x_n$:
@@ -342,7 +342,7 @@ Problem 10 was labeled Z3-unknown during generation. Yet Z3 with seed 2 solves i
 
 We also found two problems on which Z3 4.16 crashes reproducibly (segmentation fault). Our runner reports crashes as errors, never as \unknown{}.
 
-\subsection{Ten problems from the SMT competition}
+\subsection{SMT competition experiment}
 \label{sec:smtres}
 We then picked 10 library problems that were Z3-unknown, from four families. Table~\ref{tab:smtcomp} shows the results, with the same matched budget for the solvers.
 
